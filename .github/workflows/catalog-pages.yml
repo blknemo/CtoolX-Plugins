@@ -141,6 +141,9 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+        with:
+          # CI 内自动启用 Pages（免网页手动操作）；需要 GITHUB_TOKEN 含 pages 写权限（已在 permissions 中声明）
+          enablement: true
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
