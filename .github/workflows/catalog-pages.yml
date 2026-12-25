@@ -3,6 +3,9 @@
 # 部署后的目录地址（也是内核 DEFAULT_CATALOG_URL）：
 #   https://blknemo.github.io/CtoolX-Plugins/catalog.json
 #
+# 前置条件（2026-12-26 已完成）：Pages 站点已在仓库设置中手动启用一次
+# （Settings → Pages → Source: GitHub Actions）。GITHUB_TOKEN 无权创建
+# Pages 站点，因此该一次性操作无法在 CI 内完成。
 # 关键设计：
 # 1. if 条件限定只在 blknemo/CtoolX-Plugins 仓库运行，避免尚未拆仓时误触发内核仓；
 # 2. 两次 checkout：内核仓 → kernel/，插件库仓 → kernel/tools-builder/plugins-repo/。
