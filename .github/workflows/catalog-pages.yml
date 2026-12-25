@@ -40,9 +40,6 @@ permissions:
   contents: write
   pages: write
   id-token: write
-  # administration: write 是 actions/configure-pages 的 enablement: true
-  # 创建 Pages 站点（POST /repos/{owner}/{repo}/pages）所需的权限。
-  administration: write
 
 jobs:
   build-and-deploy:
