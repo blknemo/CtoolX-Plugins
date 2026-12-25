@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: blknemo/CtoolX-Microkernel
-          ref: main
+          ref: master
           path: kernel
 
       # 插件库仓 checkout 到内核仓树内，保证依赖解析和本地一致
