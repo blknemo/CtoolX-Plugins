@@ -95,6 +95,12 @@ jobs:
           echo "CTOOLX_CHANGED_IDS=$CHANGED" >> "$GITHUB_ENV"
           echo "Changed plugins: ${CHANGED:-<all>}"
 
+      - name: Build kernel workspace packages
+        working-directory: kernel
+        # 插件源码通过 workspace 包（ctool-config / ctool-adapter-*）引用内核，
+        # 这些包的入口指向 dist/，必须先构建出来，否则插件 Vite 构建全部失败
+        run: pnpm run initialize
+
       - name: Build changed plugins and merge catalog
         working-directory: kernel
         env:
