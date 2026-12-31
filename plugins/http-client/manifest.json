@@ -1,0 +1,49 @@
+{
+  "id": "http-client",
+  "tool": "http",
+  "feature": "client",
+  "order": 0,
+  "directory": "httpClient",
+  "component": "/tools/httpClient/HttpClient.vue",
+  "nameZh": "API 请求测试",
+  "nameEn": "API Request Tester",
+  "description": "API Request Tester",
+  "category": "developer",
+  "categoryName": {
+    "zh": "开发",
+    "en": "Developer"
+  },
+  "categories": [
+    "developer"
+  ],
+  "keywords": [
+    "http",
+    "api",
+    "request",
+    "postman",
+    "curl",
+    "fetch",
+    "接口",
+    "请求",
+    "测试"
+  ],
+  "search": [
+    "http",
+    "api",
+    "request",
+    "postman",
+    "curl",
+    "fetch",
+    "接口",
+    "jiekou",
+    "ceshi",
+    "请求"
+  ],
+  "version": "1.0.0",
+  "source": "custom",
+  "needs": {
+    "serialize": false,
+    "formatter": false,
+    "polyfills": []
+  }
+}
