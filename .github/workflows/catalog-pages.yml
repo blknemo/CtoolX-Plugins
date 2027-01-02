@@ -100,7 +100,8 @@ jobs:
       # 装进 node_modules/@ctoolx/plugin-api，导致后续构建报 ERR_MODULE_NOT_FOUND。
       - name: Verify SDK subpackages
         working-directory: toolchain
-        run: node -e 'const p=require("./node_modules/@ctoolx/plugin-api/package.json"); if (p.name!=="@ctoolx/plugin-api") throw new Error("SDK path extraction failed: "+p.name)'
+        run: |
+          node -e 'const p=require("./node_modules/@ctoolx/plugin-api/package.json"); if (p.name!=="@ctoolx/plugin-api") throw new Error("SDK path extraction failed -> "+p.name)'
 
       - name: Build changed plugins and merge catalog
         working-directory: toolchain
