@@ -33,6 +33,6 @@ toolchain/             # 插件工具链（自包含）：builder + sdk + 模板
 | [`blknemo/CtoolX-SDK`](https://github.com/blknemo/CtoolX-SDK) | 公开 | 公共层：`@ctoolx/plugin-api`（契约：清单 / 协议 / 目录格式、版本协商、插件侧客户端）+ `@ctoolx/ui`（共享 UI/工具库） |
 | `blknemo/CtoolX-Plugins`（本仓） | 公开 | 插件源码、公共目录与自包含工具链（`toolchain/`） |
 
-插件工具链（`toolchain/tools-builder/builder`、`sdk`、`_template` 与 `toolchain/package.json` 的构建依赖）全部在本仓 `toolchain/` 目录内，公共代码以 GitHub tag 子目录依赖引用公共仓（`github:blknemo/CtoolX-SDK#v1.1.3&path:/packages/...`），**本仓 CI 完全自包含，不依赖内核仓**。
+插件工具链（`toolchain/tools-builder/builder`、`sdk`、`_template` 与 `toolchain/package.json` 的构建依赖）全部在本仓 `toolchain/` 目录内，公共代码以 GitHub tag 子目录依赖引用公共仓（`git+https://github.com/blknemo/CtoolX-SDK.git#v1.1.3&path:/packages/...`），**本仓 CI 完全自包含，不依赖内核仓**。
 
 内核仓只负责扩展宿主本身，可以随时自由切换公有/私有，不影响本仓的构建、上架与协作。给插件作者的权威 API 文档见公共仓 [CtoolX-SDK · packages/plugin-api/README.md](https://github.com/blknemo/CtoolX-SDK/blob/main/packages/plugin-api/README.md)；工具链自身说明（manifest 字段、`needs` 能力、构建参数）见 `toolchain/tools-builder/README.md`。

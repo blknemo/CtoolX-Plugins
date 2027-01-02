@@ -5,8 +5,8 @@
 公共层（插件契约 `@ctoolx/plugin-api` 与共享 UI/工具库 `@ctoolx/ui`）统一来自公共仓 [CtoolX-SDK](https://github.com/blknemo/CtoolX-SDK)，本目录的 `package.json` 以 GitHub tag + 子目录方式锁定：
 
 ```jsonc
-"@ctoolx/plugin-api": "github:blknemo/CtoolX-SDK#v1.1.3&path:/packages/plugin-api",
-"@ctoolx/ui": "github:blknemo/CtoolX-SDK#v1.1.3&path:/packages/ui"
+"@ctoolx/plugin-api": "git+https://github.com/blknemo/CtoolX-SDK.git#v1.1.3&path:/packages/plugin-api",
+"@ctoolx/ui": "git+https://github.com/blknemo/CtoolX-SDK.git#v1.1.3&path:/packages/ui"
 ```
 
 ## 目录结构
