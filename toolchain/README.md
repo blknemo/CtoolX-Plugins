@@ -1,5 +1,7 @@
 # CtoolX 插件工具链（toolchain/）
 
+简体中文 | [English](README.en.md)
+
 本目录是插件库仓（CtoolX-Plugins）自带的**插件构建工具链**，自包含、可独立演进。插件构建、CI 与维护者协作**完全不依赖内核仓**——内核仓可以随时自由切换公有/私有。
 
 公共层（插件契约 `@ctoolx/plugin-api` 与共享 UI/工具库 `@ctoolx/ui`）统一来自公共仓 [CtoolX-SDK](https://github.com/blknemo/CtoolX-SDK)，本目录的 `package.json` 以 GitHub tag + 子目录方式锁定：

@@ -1,8 +1,10 @@
 # CtoolX 官方插件开发规范（维护者指南）
 
-本目录是**官方插件的构建期隔离区**。宿主（内核仓 `packages/host` 与 `@ctoolx/ui` 公共库）不含任何工具业务代码；每个插件是一个自包含目录，构建后产出 `../CtoolX-Plugins/catalog/plugins/<id>.html`（单文件 HTML，CSS/JS/图片全内联）与 `../CtoolX-Plugins/catalog/catalog.json`（含 SHA-256）。
+简体中文 | [English](README.en.md)
 
-> **双仓约定（重要）**：正式插件源码已物理拆到同级插件库仓 `../CtoolX-Plugins/plugins/<id>/`，由该仓的 `.github/workflows/catalog-pages.yml` 调用本目录的 `builder/build.mjs` 构建并部署 Pages。本目录的 `plugins/` 与内核仓 `catalog/` 是拆仓过渡副本，仅作本地回退；**维护者不要修改内核仓里的副本**，否则改动不会进入插件库仓与线上目录。本地构建请显式指定 `CTOOLX_KERNEL_ROOT` 与 `CTOOLX_PLUGINS_ROOT`（见第 5 节）。
+本目录是**官方插件的构建期隔离区**，位于公开插件库仓 `CtoolX-Plugins/toolchain/` 内，完全自包含。宿主（私有内核仓 `CtoolX-Microkernel` 的 `packages/host`）与公共库（公开仓 `CtoolX-SDK`）都不含任何工具业务代码；每个插件是自包含目录 `../../plugins/<id>/`，构建后产出 `../../catalog/plugins/<id>.html`（单文件 HTML，CSS/JS/图片全内联）与 `../../catalog/catalog.json`（含 SHA-256）。
+
+> **三仓约定（重要）**：本仓 `.github/workflows/catalog-pages.yml` 调用本目录的 `builder/build.mjs` 构建并部署 GitHub Pages，官方插件库地址为 `https://blknemo.github.io/CtoolX-Plugins/catalog.json`。公共依赖 `@ctoolx/plugin-api` 与 `@ctoolx/ui` 来自 `CtoolX-SDK`，内核仓可自由切换公有/私有，与本仓构建和插件分发完全无关。构建器默认从 `toolchain/` 解析依赖、自动发现插件仓根，无需显式设置 `CTOOLX_KERNEL_ROOT` / `CTOOLX_PLUGINS_ROOT`（这两个变量仅为兼容旧脚本保留）。
 
 新维护者只需看懂这份文档，就能独立新增、修改、分组和发布插件，不需要理解内核实现。
 
@@ -15,7 +17,7 @@ tools-builder/
 ├── builder/build.mjs      # 目录驱动的构建器：只认 manifest 协议，不认识任何具体工具名
 ├── builder/order.mjs      # 菜单布局默认值（分类顺序 / 分类内工具顺序 / 默认常用），写进 catalog.json
 ├── sdk/                   # 插件共享的兼容运行时（$ctool 桥、组件注册、空路由表等）
-├── plugins/<id>/          # 74 个官方插件的过渡副本（正式源码在 ../CtoolX-Plugins/plugins/<id>/）
+├── (插件源码位于插件仓根 plugins/<id>/，共 75 个官方插件)
 │   ├── manifest.json      # 插件清单（构建期 + 运行期协议）
 │   ├── src/...            # 业务源码，跨工具公共代码已复制到自身目录
 │   └── i18n/{zh_CN,en}.json
@@ -31,7 +33,7 @@ tools-builder/
 
 | 形态 | 位置 | 适用 | 入口 |
 |---|---|---|---|
-| **官方目录插件** | `../CtoolX-Plugins/plugins/<id>/`（内核仓内为过渡副本） | 随公共插件库分发、需要版本与 SHA-256 校验 | `CTOOLX_PLUGINS_ROOT=... node tools-builder/builder/build.mjs` |
+| **官方目录插件** | 插件仓根 `plugins/<id>/` | 随公共插件库分发、需要版本与 SHA-256 校验 | `node tools-builder/builder/build.mjs` |
 | **用户手写单文件 HTML** | 扩展界面「插件管理 → 我的插件 → 新增插件」 | 个人临时工具、快速验证 | 直接在表单里写 HTML，通过 `window.$ctool` 调宿主能力 |
 
 两者在运行期走同一条链路：`installCustomPlugin()` → `chrome.storage.local` 分键落盘 → `applyAll()` → 沙箱 iframe 执行。
@@ -94,7 +96,7 @@ tools-builder/
 
 1. **分组键是 `tool`**：内核 `applyAll()` 把所有启用插件按 `(record.tool || record.id)` 分组，一次性调用 `registerRuntimeTool(tool, category, [feature1, feature2, ...])`，复用 Ctool 原生 `Tool / Feature / Category` 模型。
 2. **页签顺序**由 `order` 升序决定，同级按 `feature` 名字母序。因此 `base64-encoder(order=0)` + `base64-decoder(order=1)` 显示成 `编码 / 解码`，与原版一致。
-3. **旧数据升级**：老版本落盘的插件记录没有 `tool`/`feature`/`order`，`registry.initialize()` 会自动从已配置的公共目录按 `id` 补齐并回写；目录不可达时按公共库 74 个 ID 统一的 `<tool>-<feature>` 规则推断，无需手工重装。
+3. **旧数据升级**：老版本落盘的插件记录没有 `tool`/`feature`/`order`，`registry.initialize()` 会自动从已配置的公共目录按 `id` 补齐并回写；目录不可达时按公共库 75 个 ID 统一的 `<tool>-<feature>` 规则推断，无需手工重装。
 4. **i18n 注入规则**：
    - 多页签组：`tool_<tool>` ← 组名（`toolName` 或 `name` 中 ` · ` 之前），`tool_<tool>_<feature>` ← 页签名（` · ` 之后）。例如 `tool_base64 = "Base64"`、`tool_base64_decoder = "解码"`。
    - 单功能组：`tool_<tool>` ← 完整名称（如 `tool_hash = "哈希(hash)"`），不显示页签行。
@@ -118,10 +120,10 @@ tools-builder/
 
 以新增 `我的工具 · 编码` / `我的工具 · 解码` 两个功能为例：
 
-1. **复制骨架**（分仓后复制到插件库仓，不要放进内核仓）：
+1. **复制骨架**（在插件仓根执行，把 `_template` 复制成新的插件目录）：
    ```bash
-   cp -r tools-builder/_template ../CtoolX-Plugins/plugins/myTool-encoder
-   cp -r tools-builder/_template ../CtoolX-Plugins/plugins/myTool-decoder
+   cp -r toolchain/tools-builder/_template plugins/myTool-encoder
+   cp -r toolchain/tools-builder/_template plugins/myTool-decoder
    ```
 2. **改 `manifest.json`**：
    - `id`：`myTool-encoder` / `myTool-decoder`（唯一）
@@ -132,19 +134,17 @@ tools-builder/
    - `category` 与 `categoryName` 保持一致；按需调整 `needs`
 3. **写业务组件**：放到 `src/myTool/Encoder.vue`、`Decoder.vue`。跨工具用到的公共代码复制到本插件 `src/` 下，不要 import 别的插件目录。
 4. **写私有词条**：`i18n/zh_CN.json`、`i18n/en.json`，只放本插件用到的 key（公共 UI 词条由构建器从内核公共语言包自动补齐）。
-5. **单插件构建调试**（只产出 HTML，不重写 `catalog.json`；双仓下必须显式给两个仓根）：
+5. **单插件构建调试**（在 `toolchain/` 下执行，只产出 HTML，不重写 `catalog.json`）：
    ```bash
-   CTOOLX_KERNEL_ROOT="$PWD" \
-   CTOOLX_PLUGINS_ROOT="$PWD/../CtoolX-Plugins" \
+   cd toolchain
    node tools-builder/builder/build.mjs --only=myTool-encoder,myTool-decoder
    ```
-6. **全量重建并刷新目录**（会重写 `../CtoolX-Plugins/catalog/catalog.json` 中全部插件的 SHA-256 与分组元数据）：
+6. **全量重建并刷新目录**（会重写 `catalog/catalog.json` 中全部插件的 SHA-256 与分组元数据）：
    ```bash
-   CTOOLX_KERNEL_ROOT="$PWD" \
-   CTOOLX_PLUGINS_ROOT="$PWD/../CtoolX-Plugins" \
+   cd toolchain
    node tools-builder/builder/build.mjs
    ```
-   因单次全量构建 74 个插件可能触发 Node OOM，可按机器内存分批构建后再统一生成 `catalog.json`。
+   因单次全量构建 75 个插件可能触发 Node OOM，可按机器内存分批构建后再统一生成 `catalog.json`。
 
 ---
 
@@ -171,7 +171,7 @@ tools-builder/
 ## 7. 发布与验收清单
 
 1. `catalog/` 原样静态托管（GitHub Pages / jsDelivr / 自建服务），在插件管理里填 `catalog.json` 地址并刷新目录。
-2. 发布包由内核仓 `packages/host/dist` 与 `manifest.json` 打包生成（`_release/ctoolx_chrome.zip`），扩展包内**不含**任何插件 HTML。
+2. 插件分发与内核 Release **完全无关**：插件始终从本仓 Pages 目录按需下载，安装后常驻 `chrome.storage.local`；内核扩展包（`ctoolx_chrome.zip`，由内核仓 `packages/host/dist` + `manifest.json` 打包）内**不含**任何插件 HTML，内核仓设为私有不影响插件库。
 3. 提交前自检：
    - [ ] `id` 符合正则且不与已有插件冲突；`tool` / `feature` / `order` 正确，`nameZh` 与 `nameEn` 都带 ` · `
    - [ ] `categoryName` 中英文齐全；`i18n/zh_CN.json` 与 `i18n/en.json` 包含插件用到的全部 key

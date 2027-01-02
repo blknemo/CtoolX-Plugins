@@ -1,5 +1,7 @@
 # CtoolX-Plugins · 公共插件库
 
+简体中文 | [English](README.en.md)
+
 作者：Nemo。插件源码基于 [baiy/Ctool](https://github.com/baiy/Ctool)（MIT）编译而来，保留上游版权声明（见 [LICENSE](./LICENSE)）。
 
 本仓库只存放 CtoolX 的插件源码与编译产物，**与内核代码完全分离**。

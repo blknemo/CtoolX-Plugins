@@ -1,5 +1,7 @@
 # 插件模板 · 快速上手
 
+简体中文 | [English](README.en.md)
+
 完整协议与菜单分组规则见上一级 [`../README.md`](../README.md)。
 
 复制整个 `_template/` 目录到**本仓** `plugins/<你的插件ID>/`，然后改 4 处：
