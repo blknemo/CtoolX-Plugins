@@ -6,14 +6,20 @@
 # 前置条件（2026-12-26 已完成）：Pages 站点已在仓库设置中手动启用一次
 # （Settings → Pages → Source: GitHub Actions）。GITHUB_TOKEN 无权创建
 # Pages 站点，因此该一次性操作无法在 CI 内完成。
-# 关键设计：
-# 1. if 条件限定只在 blknemo/CtoolX-Plugins 仓库运行，避免尚未拆仓时误触发内核仓；
-# 2. 两次 checkout：内核仓 → kernel/，插件库仓 → kernel/tools-builder/plugins-repo/。
-#    把插件库仓放在内核仓目录树内，是为了让 Vite 解析 node_modules 的行为与
-#    本地单仓开发完全一致，从而产出字节级相同的插件 HTML 与 SHA-256；
+#
+# 关键设计（2027-01-02 起自包含，不再依赖内核仓）：
+# 1. 插件工具链（builder + sdk + 构建依赖 workspace）位于本仓 toolchain/ 目录，
+#    与内核仓完全解耦——内核仓转公有/私有均不影响本工作流；
+# 2. 单次 checkout 即可构建；toolchain/ 复用与内核仓一致的 workspace 结构与
+#    pnpm-lock.yaml，--frozen-lockfile 保证依赖版本与内核构建时逐位一致，
+#    产物（插件 HTML + SHA-256）可复现；
 # 3. 只构建 git 变更的插件 ID，再用 --merge-catalog 合并进现有 catalog.json，
 #    配合 --prune 清理源码已删除的旧条目；这样维护者 PR 不会重写其他人的产物；
 # 4. 上传 Pages 的目录就是 catalog/ 本身，因此 catalog.json 位于站点根路径。
+#
+# 迁移注意：toolchain 目录首次引入时做了一次全量重建（lockfile 重新解析、
+# 工具链源码路径变化），catalog 中全部插件的 SHA-256 会一次性更新，属预期行为；
+# 此后增量构建恢复稳定，同一维护者环境与 CI 产物保持一致。
 
 name: catalog-pages
 
@@ -23,6 +29,7 @@ on:
       - main
     paths:
       - "plugins/**"
+      - "toolchain/**"
       - ".github/workflows/catalog-pages.yml"
   workflow_dispatch:
     inputs:
@@ -52,18 +59,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - name: Checkout kernel repo (provides builder, sdk, core)
+      - name: Checkout plugins repo (self-contained, toolchain included)
         uses: actions/checkout@v4
         with:
-          repository: blknemo/CtoolX-Microkernel
-          ref: master
-          path: kernel
-
-      # 插件库仓 checkout 到内核仓树内，保证依赖解析和本地一致
-      - name: Checkout plugins repo inside kernel tree
-        uses: actions/checkout@v4
-        with:
-          path: kernel/tools-builder/plugins-repo
           fetch-depth: 2
 
       - name: Setup pnpm
@@ -76,15 +74,10 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: kernel/pnpm-lock.yaml
-
-      - name: Install kernel dependencies
-        working-directory: kernel
-        run: pnpm install --frozen-lockfile
+          cache-dependency-path: toolchain/pnpm-lock.yaml
 
       # 计算本次提交变更的插件 ID；首次提交无 HEAD~1 时退化为全量构建
       - name: Detect changed plugin IDs
-        working-directory: kernel/tools-builder/plugins-repo
         run: |
           # 手动触发时允许直接指定插件 ID，避免为了重编一两个插件而全量构建 74 个
           if [ -n "${{ inputs.plugin_ids }}" ]; then
@@ -98,17 +91,22 @@ jobs:
           echo "CTOOLX_CHANGED_IDS=$CHANGED" >> "$GITHUB_ENV"
           echo "Changed plugins: ${CHANGED:-<all>}"
 
-      - name: Build kernel workspace packages
-        working-directory: kernel
-        # 插件源码通过 workspace 包（ctool-config / ctool-adapter-*）引用内核，
+      - name: Install toolchain dependencies
+        working-directory: toolchain
+        run: pnpm install --frozen-lockfile
+
+      - name: Build toolchain workspace packages
+        working-directory: toolchain
+        # 插件源码通过 workspace 包（ctool-config / ctool-adapter-*）引用工具链，
         # 这些包的入口指向 dist/，必须先构建出来，否则插件 Vite 构建全部失败
         run: pnpm run initialize
 
       - name: Build changed plugins and merge catalog
-        working-directory: kernel
+        working-directory: toolchain
         env:
-          CTOOLX_KERNEL_ROOT: ${{ github.workspace }}/kernel
-          CTOOLX_PLUGINS_ROOT: ${{ github.workspace }}/kernel/tools-builder/plugins-repo
+          # 内嵌模式下 builder 可自动发现路径，这里显式指定以便日志清晰
+          CTOOLX_KERNEL_ROOT: ${{ github.workspace }}/toolchain
+          CTOOLX_PLUGINS_ROOT: ${{ github.workspace }}
         run: |
           if [ -n "$CTOOLX_CHANGED_IDS" ]; then
             node tools-builder/builder/build.mjs --changed --merge-catalog --prune
@@ -119,7 +117,6 @@ jobs:
       # 完整性自检：目录格式正确、每个条目的 SHA-256 与 HTML 实际一致，
       # 并且 plugins/ 下所有源码目录都出现在目录中（防止增量合并基线漂移导致静默丢插件）
       - name: Verify catalog integrity
-        working-directory: kernel/tools-builder/plugins-repo
         run: |
           node -e '
             const fs=require("fs"),crypto=require("crypto"),path=require("path");
@@ -145,7 +142,7 @@ jobs:
       - name: Prepare Pages site
         run: |
           mkdir -p site
-          cp -r kernel/tools-builder/plugins-repo/catalog/. site/
+          cp -r catalog/. site/
           touch site/.nojekyll
 
       - name: Setup Pages
@@ -164,10 +161,9 @@ jobs:
         uses: actions/deploy-pages@v4
 
       # 把生成的 catalog/ 回写插件库仓 main，保证下一次增量合并的基线始终是最新目录。
-      # 回写只改 catalog/，而 workflow 的 push paths 只监听 plugins/ 与工作流文件，
+      # 回写只改 catalog/，而 workflow 的 push paths 只监听 plugins/、toolchain/ 与工作流文件，
       # 因此不会触发二次部署；[skip ci] 是额外保险。
       - name: Commit generated catalog back to plugins repo
-        working-directory: kernel/tools-builder/plugins-repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

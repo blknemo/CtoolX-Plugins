@@ -2,15 +2,17 @@
 
 本仓库采用 L3 构建期隔离：每个插件是一个独立目录，看不到其他插件的源码，也不需要修改内核或公共目录。
 
+本仓**自带插件工具链**（`toolchain/` 目录），构建、本地自检均不需要内核仓 `CtoolX-Microkernel`——内核仓可以自由切换公有/私有，与本仓协作完全无关。
+
 ## 1. Fork 并只动自己的目录
 
 1. Fork `blknemo/CtoolX-Plugins` 到自己的账号，克隆后新增 remote `upstream` 指向主仓；
-2. 从内核仓的 `tools-builder/_template/` 复制一份骨架到 `plugins/<plugin-id>/`；
-3. **只修改 `plugins/<plugin-id>/` 下的文件**，不要改 `catalog/`（CI 生成）、不要改其他插件目录、不要改 workflow。
+2. 从本仓的 `toolchain/tools-builder/_template/` 复制一份骨架到 `plugins/<plugin-id>/`；
+3. **只修改 `plugins/<plugin-id>/` 下的文件**，不要改 `catalog/`（CI 生成）、不要改其他插件目录、不要改 `toolchain/` 与 workflow。
 
 ## 2. 填写 `manifest.json`
 
-关键字段（完整字段协议见内核仓 `tools-builder/README.md`）：
+关键字段（完整字段协议见 `toolchain/tools-builder/README.md`）：
 
 | 字段 | 含义 |
 |---|---|
@@ -24,25 +26,25 @@
 
 ## 3. 本地自检
 
-本仓不含构建器（构建器在内核仓），因此维护者需把内核仓克隆到与本仓**同级**的目录，只用它提供的 `tools-builder/builder/build.mjs`，不需要修改内核代码：
+构建器就在本仓 `toolchain/` 里，首次使用先安装并初始化工具链依赖（一次性）：
 
 ```bash
-# 目录布局：同级两目录
-#   CtoolX-Microkernel/   ← 提供 builder/sdk/core
-#   CtoolX-Plugins/       ← 你 fork 的插件库仓
-
-cd ../CtoolX-Microkernel
-CTOOLX_KERNEL_ROOT="$PWD" \
-CTOOLX_PLUGINS_ROOT="$PWD/../CtoolX-Plugins" \
-node tools-builder/builder/build.mjs --only=<plugin-id>
+cd toolchain
+pnpm install --frozen-lockfile
+pnpm run initialize          # 构建 ctool-config / ctool-adapter 等 workspace 包
+cd ..
 ```
 
-上述命令只生成 `../CtoolX-Plugins/catalog/plugins/<plugin-id>.html`，不改写 `catalog.json`。如需模拟 CI 的增量合并，再加 `--merge-catalog`（会更新本地 `catalog.json`，**提交 PR 时不要包含 `catalog/` 的改动**，由 CI 生成）：
+然后构建你的插件做自检（内嵌模式下 builder 自动发现本仓路径，无需设置环境变量）：
 
 ```bash
-CTOOLX_KERNEL_ROOT="$PWD" \
-CTOOLX_PLUGINS_ROOT="$PWD/../CtoolX-Plugins" \
-node tools-builder/builder/build.mjs --only=<plugin-id> --merge-catalog
+node toolchain/tools-builder/builder/build.mjs --only=<plugin-id>
+```
+
+上述命令只生成 `catalog/plugins/<plugin-id>.html`，不改写 `catalog.json`。如需模拟 CI 的增量合并，再加 `--merge-catalog`（会更新本地 `catalog.json`，**提交 PR 时不要包含 `catalog/` 的改动**，由 CI 生成）：
+
+```bash
+node toolchain/tools-builder/builder/build.mjs --only=<plugin-id> --merge-catalog
 ```
 
 检查清单：

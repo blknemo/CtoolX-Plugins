@@ -1,7 +1,7 @@
 {
   "format": "ctoolx-plugin-catalog",
   "version": 1,
-  "generatedAt": "2026-12-31T08:58:50.378Z",
+  "generatedAt": "2027-01-02T07:37:30.331Z",
   "source": "github.com/baiy/Ctool",
   "categories": [
     {
@@ -443,7 +443,7 @@
       "version": "1.0.0",
       "source": "ctool",
       "file": "plugins/bcrypt-bcrypt.html",
-      "sha256": "7b51785b564131b422a8df57ae8dd96d39529e7a6312afc133575c6435d29b25",
+      "sha256": "c8b0e083ce084047597f3b726925d64ee3528656ce06cb787ec508006ca54bf4",
       "size": 855136
     },
     {
@@ -1235,7 +1235,7 @@
       "version": "1.0.0",
       "source": "ctool",
       "file": "plugins/ipcalc-ipv4.html",
-      "sha256": "f33ec87a8e6d81df21a69a85e6df3344003ffd834a956a022aa56afb1d4ba0d7",
+      "sha256": "6a80803147706c1ce88f514c84864a818d6f4e9313eb749fe64b1e8ece340672",
       "size": 1203802
     },
     {
@@ -1269,7 +1269,7 @@
       "version": "1.0.0",
       "source": "ctool",
       "file": "plugins/ipcalc-ipv6.html",
-      "sha256": "ad895f879d8c4cdae6c4f9c549d45519c72bdb5ee4fd161bc432edbb5c594b8b",
+      "sha256": "105885cf3db88a652a179ecf30876037b1817da93a68f0c5a4f77128df074ec9",
       "size": 1181073
     },
     {
@@ -2669,7 +2669,7 @@
       "version": "1.0.0",
       "source": "ctool",
       "file": "plugins/websocket-websocket.html",
-      "sha256": "54489a69c34d8c2c4563b5c09f6f64eb79743883666435d33416c16d2ade7c5e",
+      "sha256": "4122333402989a3449bcf5a2b45bb41e2e4064cb79d33a37b610a1b7f431112f",
       "size": 835714
     },
     {

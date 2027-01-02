@@ -1,3 +1,8 @@
 node_modules
 .DS_Store
 *.log
+
+# 工具链构建产物（不提交）
+toolchain/packages/*/dist/
+toolchain/tools-builder/generated/
+toolchain/tools-builder/node_modules

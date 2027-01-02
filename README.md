@@ -14,6 +14,7 @@
 ```text
 plugins/<plugin-id>/   # 每个插件独立目录：manifest.json + src/ + i18n/
 catalog/               # 由 CI 生成并静态托管：catalog.json + plugins/*.html
+toolchain/             # 插件工具链（自包含）：builder + sdk + 构建依赖 workspace
 .github/workflows/     # catalog-pages.yml：增量构建 + 部署 Pages
 .github/CODEOWNERS     # 按插件目录指派 reviewer
 ```
@@ -24,4 +25,6 @@ catalog/               # 由 CI 生成并静态托管：catalog.json + plugins/*
 
 ## 与内核仓的关系
 
-内核仓 `blknemo/CtoolX-Microkernel` 提供 `packages/ctool-core`、`tools-builder/sdk`、`tools-builder/builder` 与 `tools-builder/_template`。本仓 CI 会临时 checkout 内核仓来编译插件源码，但**内核发版与本仓上架互不依赖**。
+插件工具链（`tools-builder/builder`、`tools-builder/sdk`、`tools-builder/_template` 及构建所需的 `packages/ctool-core` 构建依赖 workspace）已整体迁入本仓 `toolchain/` 目录，**本仓 CI 完全自包含，不依赖内核仓**。
+
+内核仓 `blknemo/CtoolX-Microkernel` 只负责扩展宿主本身（沙箱、`$ctool` 桥、插件管理器），可以随时自由切换公有/私有，不影响本仓的构建、上架与协作。工具链协议（manifest 字段、`needs` 能力、`window.$ctool` 桥接口）以本仓 `toolchain/tools-builder/README.md` 为准；内核升级仅通过 catalog.json 的 `format`/`version` 字段与插件协商，**内核发版与本仓上架互不依赖**。

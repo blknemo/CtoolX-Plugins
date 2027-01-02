@@ -1,0 +1,26 @@
+{
+    "name": "ctoolx-toolchain",
+    "version": "2.5.0",
+    "private": true,
+    "type": "module",
+    "description": "CtoolX 插件工具链：从内核仓抽离的插件构建环境（builder + sdk + ctool-core 构建依赖），独立于内核仓发布",
+    "homepage": "https://github.com/blknemo/CtoolX-Plugins",
+    "repository": "https://github.com/blknemo/CtoolX-Plugins.git",
+    "author": "Nemo",
+    "license": "MIT",
+    "scripts": {
+        "initialize": "pnpm --filter ctool-config run build && pnpm --filter ctool-adapter-base run build && pnpm -r run adapter-build",
+        "build": "node tools-builder/builder/build.mjs",
+        "build:changed": "node tools-builder/builder/build.mjs --changed --merge-catalog --prune"
+    },
+    "devDependencies": {
+        "@types/http-proxy": "^1.17.10",
+        "@types/node": "catalog:",
+        "@vercel/node": "^2.9.12",
+        "typescript": "catalog:"
+    },
+    "dependencies": {
+        "ctool-config": "workspace:*",
+        "http-proxy": "^1.18.1"
+    }
+}

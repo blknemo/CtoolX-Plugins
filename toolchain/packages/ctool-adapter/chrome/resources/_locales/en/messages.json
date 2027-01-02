@@ -1,0 +1,14 @@
+{
+    "main_manifest_name": {
+        "message": "CtoolX Microkernel - On-demand Tool Plugins"
+    },
+    "main_manifest_description": {
+        "message": "True microkernel dev tools: zero built-in tools; all 74 Ctool tools install on demand into isolated sandboxes."
+    },
+    "main_manifest_default_title": {
+        "message": "CtoolX Microkernel"
+    },
+    "main_manifest_commands_panel_description": {
+        "message": "Open Popup Tool Windows"
+    }
+}

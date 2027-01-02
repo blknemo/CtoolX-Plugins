@@ -1,0 +1,17 @@
+# 统一换行符为 LF：插件构建产物（单文件 HTML + SHA-256）要求
+# 本地（任意平台）与 CI（Linux）字节级一致，CRLF 会破坏可复现性。
+* text=auto eol=lf
+
+# 明确排除二进制类型
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.zip binary
+*.gz binary
