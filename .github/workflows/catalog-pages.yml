@@ -96,6 +96,12 @@ jobs:
         # CI 可匿名拉取并按子目录安装；不要用 github: shorthand（pnpm 10 会丢 path）。
         run: pnpm install --frozen-lockfile
 
+      # 防回归：pnpm 10 的 gitHosted 解析若在 lockfile 中丢失 path，会把整个 SDK 仓根
+      # 装进 node_modules/@ctoolx/plugin-api，导致后续构建报 ERR_MODULE_NOT_FOUND。
+      - name: Verify SDK subpackages
+        working-directory: toolchain
+        run: node -e 'const p=require("./node_modules/@ctoolx/plugin-api/package.json"); if (p.name!=="@ctoolx/plugin-api") throw new Error("SDK path extraction failed: "+p.name)'
+
       - name: Build changed plugins and merge catalog
         working-directory: toolchain
         env:

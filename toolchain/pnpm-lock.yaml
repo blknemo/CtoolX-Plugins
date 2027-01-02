@@ -1,3 +1,7 @@
+# 注意：@ctoolx/* 的 gitHosted resolution 显式补了 path 字段。
+# pnpm 10.34.x 在把 git+https#tag&path:/packages/... 写入 lockfile 时会漏掉 resolution.path，
+# 导致空 store 的 CI 把整个 SDK 仓根装进 node_modules；补 path 后 --frozen-lockfile 可按子目录正确提取。
+# 不要删掉这些 path 字段，也不要用 --no-frozen-lockfile 覆盖本 lockfile。
 lockfileVersion: '9.0'
 
 settings:
@@ -484,11 +488,11 @@ packages:
     engines: {node: '>=12'}
 
   '@ctoolx/plugin-api@https://codeload.github.com/blknemo/CtoolX-SDK/tar.gz/22798c2a044a19524f8a5f42ea49ab51c2d03570#path:/packages/plugin-api':
-    resolution: {gitHosted: true, integrity: sha512-+GilMPFivPom4S6kF7cV79HDr3lOp1z6nZIuI0YF9Vus67YfS1/yQUB8dBQI0peVKhBGQu7etOXrJ5m+siFqHg==, tarball: https://codeload.github.com/blknemo/CtoolX-SDK/tar.gz/22798c2a044a19524f8a5f42ea49ab51c2d03570}
+    resolution: {gitHosted: true, path: /packages/plugin-api, integrity: sha512-+GilMPFivPom4S6kF7cV79HDr3lOp1z6nZIuI0YF9Vus67YfS1/yQUB8dBQI0peVKhBGQu7etOXrJ5m+siFqHg==, tarball: https://codeload.github.com/blknemo/CtoolX-SDK/tar.gz/22798c2a044a19524f8a5f42ea49ab51c2d03570}
     version: 1.1.3
 
   '@ctoolx/ui@https://codeload.github.com/blknemo/CtoolX-SDK/tar.gz/22798c2a044a19524f8a5f42ea49ab51c2d03570#path:/packages/ui':
-    resolution: {gitHosted: true, integrity: sha512-+GilMPFivPom4S6kF7cV79HDr3lOp1z6nZIuI0YF9Vus67YfS1/yQUB8dBQI0peVKhBGQu7etOXrJ5m+siFqHg==, tarball: https://codeload.github.com/blknemo/CtoolX-SDK/tar.gz/22798c2a044a19524f8a5f42ea49ab51c2d03570}
+    resolution: {gitHosted: true, path: /packages/ui, integrity: sha512-+GilMPFivPom4S6kF7cV79HDr3lOp1z6nZIuI0YF9Vus67YfS1/yQUB8dBQI0peVKhBGQu7etOXrJ5m+siFqHg==, tarball: https://codeload.github.com/blknemo/CtoolX-SDK/tar.gz/22798c2a044a19524f8a5f42ea49ab51c2d03570}
     version: 1.1.3
 
   '@edge-runtime/format@2.1.0':
