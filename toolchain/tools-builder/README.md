@@ -1,6 +1,6 @@
 # CtoolX 官方插件开发规范（维护者指南）
 
-本目录是**官方插件的构建期隔离区**。内核（`packages/ctool-core`）不含任何工具业务代码；每个插件是一个自包含目录，构建后产出 `../CtoolX-Plugins/catalog/plugins/<id>.html`（单文件 HTML，CSS/JS/图片全内联）与 `../CtoolX-Plugins/catalog/catalog.json`（含 SHA-256）。
+本目录是**官方插件的构建期隔离区**。宿主（内核仓 `packages/host` 与 `@ctoolx/ui` 公共库）不含任何工具业务代码；每个插件是一个自包含目录，构建后产出 `../CtoolX-Plugins/catalog/plugins/<id>.html`（单文件 HTML，CSS/JS/图片全内联）与 `../CtoolX-Plugins/catalog/catalog.json`（含 SHA-256）。
 
 > **双仓约定（重要）**：正式插件源码已物理拆到同级插件库仓 `../CtoolX-Plugins/plugins/<id>/`，由该仓的 `.github/workflows/catalog-pages.yml` 调用本目录的 `builder/build.mjs` 构建并部署 Pages。本目录的 `plugins/` 与内核仓 `catalog/` 是拆仓过渡副本，仅作本地回退；**维护者不要修改内核仓里的副本**，否则改动不会进入插件库仓与线上目录。本地构建请显式指定 `CTOOLX_KERNEL_ROOT` 与 `CTOOLX_PLUGINS_ROOT`（见第 5 节）。
 
@@ -160,8 +160,8 @@ tools-builder/
 
 - **所有 CSS 与 JS 必须内联**（构建器负责内联；手写单文件 HTML 要自己写 `<style>` / `<script>`）；外链 JS/CSS/图片不会加载。
 - **Worker 必须用内联 Blob**：`new URL('./worker', import.meta.url)` 在单文件沙箱里会请求不存在的 `/worker-*.js`，bcrypt / sign 已改为 Blob 方案可作参考。
-- 宿主能力统一通过 `window.$ctool`：`copy(text)`、`paste()`、`notify(msg, level)`、`storage.get/getAll/set/remove(key)`（按插件 ID 隔离）、`openUrl(url)`、`proxyFetch({url, method, headers, body})`、`getTheme()`、`getLocale()`。
-- **在线能力**：沙箱无扩展 host 权限，跨域请求须经 `$ctool.proxyFetch` 由宿主代发；白名单为 `ctool-config/src/proxy.ts` 的 `domains` 与 manifest `host_permissions` 的交集（目前仅 `armconverter.com`、`api.jdoodle.com`），且不带用户 Cookie。官方插件沿用 `@/helper/proxy`，构建时由 `sdk/compat-proxy.ts` 自动接到这条桥；开启「网络请求代理」时由宿主统一加 `Ctool-Proxy-Url` 头，插件无需感知。
+- 宿主能力统一通过 `window.$ctool`：`copy(text)`、`paste()`、`notify(msg, level)`、`storage.get/getAll/set/remove(key)`（按插件 ID 隔离）、`openUrl(url)`、`proxyFetch({url, method, headers, body})`、`getTheme()`、`getLocale()`。**完整接口、协议信封与 `apiVersion` 版本策略以契约包 `@ctoolx/plugin-api`（公共仓 [CtoolX-SDK](https://github.com/blknemo/CtoolX-SDK) 的 `packages/plugin-api/README.md`） 为准**，本节只列常用项；构建器会自动给每个目录条目写入 `apiVersion`（取本次构建所链接的 SDK 契约版本），内核安装时据此校验兼容性。
+- **在线能力**：沙箱无扩展 host 权限，跨域请求须经 `$ctool.proxyFetch` 由宿主代发；白名单为 `@ctoolx/ui`（SDK 仓 `packages/ui/src/config-impl/proxy.ts`）的 `domains` 与 manifest `host_permissions` 的交集（目前仅 `armconverter.com`、`api.jdoodle.com`），且不带用户 Cookie。官方插件沿用 `@/helper/proxy`，构建时由 `sdk/compat-proxy.ts` 自动接到这条桥；开启「网络请求代理」时由宿主统一加 `Ctool-Proxy-Url` 头，插件无需感知。
 - **历史记录**：插件沿用 `@/store/action` / `@/helper/history`，经 `sdk/compat-storage.ts` 写入 `tool_history_<tool>_<feature>`；宿主桥会把该键镜像到宿主历史面板，因此「历史」图标、角标、查看与加载对插件自动生效，插件无需额外 API。
 - `localStorage` 在 opaque origin 沙箱不可直接使用，一律走 `$ctool.storage`。
 - 插件私有数据存于宿主扩展页的 localStorage（键前缀 `ctool_plugin_data_<id.length>_<id>_`，长度前缀避免跨插件键歧义）；**插件清单与 HTML 源码存于 `chrome.storage.local`**，清缓存不会丢。
@@ -171,7 +171,7 @@ tools-builder/
 ## 7. 发布与验收清单
 
 1. `catalog/` 原样静态托管（GitHub Pages / jsDelivr / 自建服务），在插件管理里填 `catalog.json` 地址并刷新目录。
-2. 发布包由 `packages/ctool-core/dist` 与 `manifest.json` 打包生成（`_release/ctoolx_chrome.zip`），扩展包内**不含**任何插件 HTML。
+2. 发布包由内核仓 `packages/host/dist` 与 `manifest.json` 打包生成（`_release/ctoolx_chrome.zip`），扩展包内**不含**任何插件 HTML。
 3. 提交前自检：
    - [ ] `id` 符合正则且不与已有插件冲突；`tool` / `feature` / `order` 正确，`nameZh` 与 `nameEn` 都带 ` · `
    - [ ] `categoryName` 中英文齐全；`i18n/zh_CN.json` 与 `i18n/en.json` 包含插件用到的全部 key

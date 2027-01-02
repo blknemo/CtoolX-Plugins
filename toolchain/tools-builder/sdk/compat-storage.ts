@@ -11,6 +11,9 @@
  *
  * 隔离性：宿主 bridge 已按插件 ID 隔离存储键，插件之间不会互相读写。
  */
+// 宿主桥来自契约层，存储能力按插件 ID 隔离由宿主侧保证
+import {getPluginClient} from "@ctoolx/plugin-api/client";
+
 interface StorageInterface {
     get<T>(key: string): any;
     set<T>(key: string, value: T): void;
@@ -27,8 +30,8 @@ export const hydrateStorage = async (): Promise<void> => {
     if (ready) return;
     ready = true;
     try {
-        const api = (window as any).$ctool?.storage;
-        if (!api?.getAll) return;
+        const api = getPluginClient()?.storage;
+        if (!api) return;
         const all = await api.getAll();
         if (all && typeof all === "object") {
             for (const [key, value] of Object.entries(all)) {
@@ -45,7 +48,7 @@ const storage: StorageInterface = {
     set: (key: string, value: any) => {
         cache.set(key, value);
         try {
-            void (window as any).$ctool?.storage?.set?.(key, value);
+            void getPluginClient()?.storage?.set(key, value);
         } catch (e) {
             console.warn("[ctool-plugin-compat] 存储回写失败:", e);
         }
@@ -53,7 +56,7 @@ const storage: StorageInterface = {
     remove: (key: string) => {
         cache.delete(key);
         try {
-            void (window as any).$ctool?.storage?.remove?.(key);
+            void getPluginClient()?.storage?.remove(key);
         } catch (e) {
             console.warn("[ctool-plugin-compat] 存储删除失败:", e);
         }

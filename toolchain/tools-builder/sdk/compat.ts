@@ -25,6 +25,9 @@ import rowDirective from "@/directive/row";
 // 全局样式（原版 tool.ts 同样引入），保证插件中的 Ctool UI 组件外观一致
 import "@/statics/style.css";
 import { hydrateStorage } from "./compat-storage";
+// 宿主桥改由契约层 @ctoolx/plugin-api 提供类型化访问器，替代原先的 (window as any).$ctool：
+// 方法签名、参数与返回值都受契约包约束，契约变更时这里会直接编译报错而不是运行时才发现。
+import { getPluginClient } from "@ctoolx/plugin-api/client";
 
 export interface ToolPluginMeta {
     id: string;
@@ -42,7 +45,12 @@ export interface ToolLocaleDict {
     en: Record<string, string>;
 }
 
-const bridge = (): any => (window as any).$ctool || {};
+/**
+ * 宿主桥访问器。
+ * 返回 PluginClientApi | undefined：在非内核沙箱环境（测试页 / 误跑插件代码）下 $ctool 不存在，
+ * 所有调用点统一用可选链降级 —— 语义与原 `|| {}` 容错一致，但类型受契约约束。
+ */
+const bridge = () => getPluginClient();
 
 /** 占位符替换：兼容 Ctool 的 {0} / {1} 位置参数与 {name} 命名参数 */
 const interpolate = (message: string, values?: Record<string, any> | any[]): string => {
@@ -61,7 +69,10 @@ const interpolate = (message: string, values?: Record<string, any> | any[]): str
 /** 根据宿主当前语言构造 $t；找不到键时回退英文、再回退键名，避免界面出现 main_xxx 裸 key */
 const createTranslator = (dict: ToolLocaleDict) => {
     const locale = () => {
-        const current = bridge().getLocale?.();
+        // 原实现取 bridge().getLocale()（postMessage 返回 Promise）与 "en" 同步比较，恒不成立，
+        // 实际只按浏览器语言判定。契约化后改为读同步的 context.locale（init 握手写入，与宿主界面语言一致），
+        // 未就绪时回退浏览器语言；这是唯一一处行为修正，其余判定链保持不变。
+        const current = bridge()?.context?.locale;
         return current === "en" || navigator.language?.toLowerCase().startsWith("en") ? "en" : "zh_CN";
     };
     return (key: string, values?: Record<string, any> | any[]): string => {
@@ -74,8 +85,8 @@ const createTranslator = (dict: ToolLocaleDict) => {
 };
 
 const createCopy = (t: (key: string, values?: any) => string) => (text: string) => {
-    void bridge().copy?.(text);
-    void bridge().notify?.(t("main_ui_copy_text_ok") || "已复制", "success");
+    void bridge()?.copy?.(text);
+    void bridge()?.notify?.(t("main_ui_copy_text_ok") || "已复制", "success");
 };
 const createError = (t: (key: string, values?: any) => string) => (err: any, isI18n = true) => {
     const message = err instanceof Error ? err.message : String(err);
@@ -97,10 +108,10 @@ const patchBrowserApis = () => {
             configurable: true,
             value: {
                 writeText: async (text: string) => {
-                    await bridge().copy?.(text);
+                    await bridge()?.copy?.(text);
                 },
                 readText: async () => {
-                    return (await bridge().paste?.()) || "";
+                    return (await bridge()?.paste?.()) || "";
                 },
             },
         });
@@ -109,7 +120,7 @@ const patchBrowserApis = () => {
     }
     try {
         window.open = ((url?: string | URL) => {
-            if (url) void bridge().openUrl?.(String(url));
+            if (url) void bridge()?.openUrl?.(String(url));
             return null;
         }) as typeof window.open;
     } catch (e) {

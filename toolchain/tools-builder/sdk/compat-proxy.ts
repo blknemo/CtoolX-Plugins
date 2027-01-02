@@ -19,23 +19,9 @@
  */
 import _axios, {AxiosError, AxiosHeaders} from "axios";
 import qs from "qs";
-
-interface ProxyFetchBridge {
-    proxyFetch?: (request: {
-        url: string;
-        method?: string;
-        headers?: Record<string, string>;
-        body?: string;
-    }) => Promise<{
-        ok: boolean;
-        status: number;
-        statusText: string;
-        headers: Record<string, string>;
-        body: string;
-    }>;
-}
-
-const bridge = (): ProxyFetchBridge => (window as any).$ctool || {};
+// 代请求的载荷/响应形状与宿主桥访问器都来自契约包：这里不再手写一份"长得差不多"的局部接口
+import type {ProxyFetchResponse} from "@ctoolx/plugin-api";
+import {getPluginClient} from "@ctoolx/plugin-api/client";
 
 /** 把 axios config.data 序列化为可经 postMessage 传递的字符串 */
 const serializeBody = (data: any, headers: AxiosHeaders): string | undefined => {
@@ -72,7 +58,7 @@ const parseBody = (text: string, headers: Record<string, string>): any => {
 export const axios = () => {
     return _axios.create({
         adapter: async (config) => {
-            const api = bridge().proxyFetch;
+            const api = getPluginClient()?.proxyFetch;
             if (!api) {
                 throw new Error("当前插件容器不支持跨域代请求（window.$ctool.proxyFetch 不可用）");
             }
@@ -92,7 +78,7 @@ export const axios = () => {
                 }
             });
 
-            let result: Awaited<ReturnType<ProxyFetchBridge["proxyFetch"]>>;
+            let result: ProxyFetchResponse;
             try {
                 result = await api({url, method, headers: plainHeaders, body});
             } catch (e) {

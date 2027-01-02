@@ -11,12 +11,13 @@
  *
  * 产物：catalog/plugins/<id>.html（单文件自包含）+ catalog/catalog.json（含 SHA-256）。
  *
- * 双仓模式（内核仓 + 插件库仓分离）：
- *   内核仓提供 packages/ctool-core、tools-builder/sdk、builder、_template；
- *   插件库仓提供 plugins/<id>/ 与 catalog/。
- *   CI 中通过环境变量指定两个仓的 checkout 路径，构建器不依赖它们在同一目录树：
- *     CTOOLX_KERNEL_ROOT  —— 内核仓根目录
- *     CTOOLX_PLUGINS_ROOT —— 插件库仓根目录（未设置时自动发现同级 CtoolX-Plugins，再回退内核仓）
+ * 三仓模式（内核仓 + 公共仓 SDK + 插件仓）：
+ *   公共仓 CtoolX-SDK 提供 @ctoolx/plugin-api（契约）与 @ctoolx/ui（共享组件/helper/配置模型）；
+ *   插件仓提供 toolchain/（builder + sdk + 构建依赖）与 plugins/<id>/。
+ *   构建器完全不依赖内核仓，公共包通过 toolchain/package.json 的 github tag 子目录依赖安装。
+ *   环境变量可显式覆盖路径：
+ *     CTOOLX_KERNEL_ROOT  —— 工具链根目录（兼容旧变量名，默认 = toolchain/）
+ *     CTOOLX_PLUGINS_ROOT —— 插件库仓根目录（未设置时自动发现 toolchain/ 的上一级）
  *     CTOOLX_CATALOG_ROOT —— catalog 输出根目录（默认 = 插件库仓根目录）
  *
  * 用法：
@@ -32,17 +33,20 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { CATEGORY_ORDER, CATEGORY_TOOL_ORDER, DEFAULT_COMMON } from "./order.mjs";
+// 目录格式契约与契约版本来自 @ctoolx/plugin-api（与内核消费方共用同一份定义）：
+// format 标识、版本号、插件声明的 apiVersion 都不再在构建器里写死字面量。
+import { CATALOG_FORMAT, CATALOG_FORMAT_VERSION, PLUGIN_API_VERSION } from "@ctoolx/plugin-api";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const tbRoot = path.resolve(__dirname, "..");
-// 内核仓根：环境变量优先（双仓 CI），未设置时按 builder 自身位置推导（单仓本地开发）
+// 工具链根目录：环境变量优先（CI 显式指定），未设置时按 builder 自身位置推导（toolchain/）
 const kernelRoot = path.resolve(process.env.CTOOLX_KERNEL_ROOT || path.resolve(tbRoot, ".."));
 /**
- * 工具链内嵌模式（toolchain/ 位于插件库仓内）：
- *   插件工具链（builder/sdk/packages）已整体迁移到插件库仓 toolchain/ 目录，
- *   自带构建所需的 ctool-core 构建依赖，完全不需要 checkout 内核仓。
- *   此时工具链目录即「内核根」（kernelRoot 默认 = toolchain/），
- *   插件库仓根 = toolchain/ 的上一级，通过目录特征（plugins/ + catalog/ + toolchain/）识别。
+ * 工具链内嵌模式（toolchain/ 位于插件仓内）：
+ *   公共库不再手工复制，而是由 toolchain/package.json 从公共仓 CtoolX-SDK 的
+ *   github tag 子目录依赖安装到 toolchain/node_modules/@ctoolx/{ui,plugin-api}，
+ *   完全不需要 checkout 内核仓。工具链目录即 kernelRoot（兼容旧变量名），
+ *   插件仓根 = toolchain/ 的上一级，通过目录特征（plugins/ + catalog/ + toolchain/）识别。
  *   环境变量 CTOOLX_KERNEL_ROOT / CTOOLX_PLUGINS_ROOT 仍可显式覆盖，行为向后兼容。
  */
 const embeddedPluginsRepo = (() => {
@@ -72,17 +76,28 @@ const dualRepo = Boolean(process.env.CTOOLX_PLUGINS_ROOT || embeddedPluginsRepo 
 const pluginsSrcDir = path.join(dualRepo ? pluginsRepoRoot : tbRoot, "plugins");
 console.log(`[builder] 内核仓: ${kernelRoot}`);
 console.log(`[builder] 插件库仓: ${pluginsRepoRoot}${autoPluginsRepo ? " (自动发现同级仓库)" : ""}`);
-const coreRoot = path.join(kernelRoot, "packages/ctool-core");
-const coreSrc = path.join(coreRoot, "src");
+// @ctoolx/ui 为 github/link 依赖装在本工具链 node_modules 下，源码直发（源码由各端 Vite 编译）
+const toolchainNM = kernelRoot;
+const uiSrc = path.join(toolchainNM, "node_modules/@ctoolx/ui/src");
+// @ctoolx/ui 的真实路径：本地 link: 联调时是 ../CtoolX-SDK/packages/ui/src（不经过 node_modules 软链），
+// CI 用 github tag 依赖时才是 node_modules/@ctoolx/ui；两种情况下 importer 都要能命中工具链依赖解析。
+const uiSrcReal = (() => {
+    try {
+        return fs.realpathSync(uiSrc).replace(/\\/g, "/");
+    } catch {
+        return "";
+    }
+})();
+const coreSrc = uiSrc;
 const sdkDir = path.join(tbRoot, "sdk");
 const generatedDir = path.join(tbRoot, "generated");
 const catalogDir = path.resolve(process.env.CTOOLX_CATALOG_ROOT || pluginsRepoRoot, "catalog");
 const pluginsOutDir = path.join(catalogDir, "plugins");
 
 const require = createRequire(import.meta.url);
-// 构建依赖装在 ctool-core 包下（pnpm 严格隔离），从该包解析后以 file URL 动态导入
+// 构建依赖装在 toolchain/ 下（pnpm 严格隔离），从该处解析后以 file URL 动态导入
 const loadFromCore = async (pkg, subpath = "") => {
-    const resolved = require.resolve(`${pkg}${subpath}`, { paths: [coreRoot] });
+    const resolved = require.resolve(`${pkg}${subpath}`, { paths: [toolchainNM] });
     const mod = await import(pathToFileURL(resolved).href);
     return mod.default || mod;
 };
@@ -90,11 +105,11 @@ const { build: viteBuild } = await loadFromCore("vite");
 const vue = (await loadFromCore("@vitejs/plugin-vue")).default || (await loadFromCore("@vitejs/plugin-vue"));
 const ReactivityTransform = await loadFromCore("@vue-macros/reactivity-transform", "/vite");
 const { nodePolyfills } = await loadFromCore("vite-plugin-node-polyfills");
-const JSON5 = require(require.resolve("json5", { paths: [path.join(kernelRoot, "packages/ctool-config")] }));
+const JSON5 = require(require.resolve("json5", { paths: [toolchainNM] }));
 
-// 让插件源码沿用 ctool-core 的 node_modules（pnpm 严格隔离下依赖只装在内核包）
+// 让插件源码沿用 toolchain/ 的 node_modules（pnpm 严格隔离下依赖只装在工具链包）
 const ensureCoreNodeModulesLink = () => {
-    const target = path.join(coreRoot, "node_modules");
+    const target = path.join(toolchainNM, "node_modules");
     const link = path.join(tbRoot, "node_modules");
     if (!fs.existsSync(target) || fs.existsSync(link)) return;
     try {
@@ -264,6 +279,8 @@ const prepareEntry = (pluginDir, manifest, dict) => {
     const entryFile = path.join(generatedDir, "entries", `${manifest.id}.ts`);
     const source = [
         "// 由 builder/build.mjs 自动生成：单个插件目录 → 独立插件入口",
+        // 必须最先执行：把 @ctoolx/ui 的平台运行时单例替换为沙箱垫片（后续模块才会用到）
+        'import "../../sdk/install-platform";',
         'import { mountTool } from "../../sdk/compat";',
         `import Component from "${manifest.component}";`,
         `import locales from "../locales/${manifest.id}.json";`,
@@ -282,15 +299,20 @@ const buildOne = ({ dir, manifest }) => {
     const entryFile = prepareEntry(dir, manifest, dict);
     return viteBuild({
         configFile: false,
-        root: coreSrc,
+        root: uiSrc,
         base: "./",
         logLevel: "error",
         plugins: [
             vue(),
-            ReactivityTransform(),
+            // 与宿主 Vite 配置一致：@ctoolx/ui 以源码直发且使用 $ref/$computed 语法糖，
+            // 但它位于 node_modules 下会被 reactivity-transform 默认排除；这里仅放行
+            // @ctoolx/ui，其余第三方包仍按默认排除，避免误转换。
+            ReactivityTransform({
+                exclude: [/[/\\]node_modules[/\\](?!(?:\.pnpm[/\\]@ctoolx\+ui|@ctoolx[/\\]ui))/],
+            }),
             nodePolyfills({ include: polyfills }),
-            // 双仓兜底：插件源码可能 checkout 在内核仓目录树之外，向上遍历找不到
-            // ctool-core/node_modules。这里只对「插件目录内发起的裸包 import」做解析，
+            // 公共包目录解析兜底：插件源码与 @ctoolx/ui 源码可能位于不同目录树，
+            // 向上遍历找不到同一份 node_modules。这里只对「插件目录/@ctoolx/ui 内发起的裸包 import」做解析，
             // 让 Vite 内置 alias（vue/pinia/@/tools 等）优先生效，避免覆盖隔离规则。
             {
                 name: "ctoolx-resolve-core-deps",
@@ -298,19 +320,23 @@ const buildOne = ({ dir, manifest }) => {
                     if (!/^[a-zA-Z@]/.test(source)) return null; // 相对/绝对/虚拟模块不处理
                     const normImporter = String(importer || "").replace(/\\/g, "/");
                     const normPluginsRoot = pluginsSrcDir.replace(/\\/g, "/");
-                    if (normImporter && !normImporter.includes(normPluginsRoot)) return null;
+                    const normUi = "/@ctoolx/ui/";
+                    // 插件目录与 @ctoolx/ui 包内发起的裸包 import 都解析到工具链依赖，
+                    // 保证 vue/pinia/lodash 等与插件其余部分共享同一实例（vue 双实例会直接白屏）
+                    const isUiImporter = normImporter.includes(normUi) || (uiSrcReal !== "" && normImporter.includes(uiSrcReal));
+                    if (normImporter && !normImporter.includes(normPluginsRoot) && !isUiImporter) return null;
                     try {
                         // 必须把 Windows 反斜杠统一成正斜杠：Vite 用模块 id 字符串去重，
                         // 若同一份 lodash 同时以 "lodash/lodash.js" 与 "lodash\lodash.js"
                         // 两种 id 进入 bundle，会被重复打包（实测多出约 73KB 压缩体积），
                         // 导致本地双仓构建产物与 CI（Linux 正斜杠）的 SHA-256 不一致。
-                        return require.resolve(source, { paths: [coreRoot] }).replace(/\\/g, "/");
+                        return require.resolve(source, { paths: [toolchainNM] }).replace(/\\/g, "/");
                     } catch {
                         // ESM-only 包没有 CommonJS 入口时，按内核包的 package.json 位置解析。
                         // import.meta.resolve 返回的是 file:// URL，必须转成文件系统路径再交给 Vite，
                         // 否则 Vite 会把它当相对路径拼在 root 后面（表现为 file:\D:\... 的 ENOENT）。
                         try {
-                            const url = import.meta.resolve(source, pathToFileURL(path.join(coreRoot, "package.json")).href);
+                            const url = import.meta.resolve(source, pathToFileURL(path.join(toolchainNM, "package.json")).href);
                             return fileURLToPath(url).replace(/\\/g, "/");
                         } catch {
                             return null;
@@ -331,7 +357,7 @@ const buildOne = ({ dir, manifest }) => {
                     {
                         find: /^axios$/,
                         replacement: path.join(
-                            path.dirname(require.resolve("axios/package.json", {paths: [coreRoot]})),
+                            path.dirname(require.resolve("axios/package.json", {paths: [toolchainNM]})),
                             "dist/browser/axios.cjs",
                         ).replace(/\\/g, "/"),
                     },
@@ -340,6 +366,7 @@ const buildOne = ({ dir, manifest }) => {
                 { find: /^@\/helper\/proxy$/, replacement: path.join(sdkDir, "compat-proxy.ts") },
                 { find: /^@\/helper\/code$/, replacement: path.join(sdkDir, "compat-code.ts") },
                 { find: /^@\/buildDataTemp$/, replacement: path.join(sdkDir, "compat-buildData.ts") },
+                { find: /^@ctoolx\/ui\/buildDataTemp$/, replacement: path.join(sdkDir, "compat-buildData.ts") },
                 { find: /^text-decoding$/, replacement: path.join(sdkDir, "compat-text-decoding.ts") },
                 // 按 manifest.needs.serialize 选择普通/序列化组件注册表；
                 // 匹配 import 说明符而不是解析后的路径，避免误伤 compat-register-serialize.ts 内部的 ./compat-register
@@ -362,7 +389,7 @@ const buildOne = ({ dir, manifest }) => {
                 { find: /^@\/statics\/tools\//, replacement: `${path.join(sdkDir, "statics/tools")}/` },
                 ...["vue", "vue-router", "pinia", "pinia-plugin-persistedstate"].map((pkg) => ({
                     find: new RegExp(`^${pkg}$`),
-                    replacement: require.resolve(pkg, { paths: [coreRoot] }),
+                    replacement: require.resolve(pkg, { paths: [toolchainNM] }),
                 })),
                 { find: "@", replacement: coreSrc },
             ],
@@ -434,6 +461,9 @@ for (let i = 0; i < targets.length; i++) {
             keywords: m.keywords || [],
             search: m.search || [],
             version: m.version || "1.0.0",
+            // 契约主版本由本次构建所链接的 SDK（@ctoolx/plugin-api）决定，而不是让作者手写：
+            // 产物实际调用的就是这一代契约，内核据此在安装期做兼容性判定。
+            apiVersion: typeof m.apiVersion === "number" ? m.apiVersion : PLUGIN_API_VERSION,
             source: m.source || "ctool",
             file: `plugins/${m.id}.html`,
             sha256: result.sha256,
@@ -472,7 +502,7 @@ if (!only || mergeCatalog) {
 
     if (only && mergeCatalog && fs.existsSync(catalogFile)) {
         const prev = JSON.parse(fs.readFileSync(catalogFile, "utf-8"));
-        if (prev.format !== "ctoolx-plugin-catalog" || !Array.isArray(prev.plugins)) {
+        if (prev.format !== CATALOG_FORMAT || !Array.isArray(prev.plugins)) {
             throw new Error("现有 catalog.json 格式无效，无法增量合并");
         }
         basePlugins = prev.plugins;
@@ -497,8 +527,8 @@ if (!only || mergeCatalog) {
     }
 
     const catalog = {
-        format: "ctoolx-plugin-catalog",
-        version: 1,
+        format: CATALOG_FORMAT,
+        version: CATALOG_FORMAT_VERSION,
         generatedAt: new Date().toISOString(),
         source: "github.com/baiy/Ctool",
         categories: sortCategories(allCategories),

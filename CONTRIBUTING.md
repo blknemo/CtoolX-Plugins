@@ -4,6 +4,8 @@
 
 本仓**自带插件工具链**（`toolchain/` 目录），构建、本地自检均不需要内核仓 `CtoolX-Microkernel`——内核仓可以自由切换公有/私有，与本仓协作完全无关。
 
+插件在内核里能用到什么宿主能力（`window.$ctool`）、清单字段与 `apiVersion` 的含义，以公共仓 [CtoolX-SDK](https://github.com/blknemo/CtoolX-SDK) 的 `packages/plugin-api/README.md` 为准；本仓 `toolchain/` 只是这份契约的消费方（共享 UI/工具库同在该公共仓的 `packages/ui`）。
+
 ## 1. Fork 并只动自己的目录
 
 1. Fork `blknemo/CtoolX-Plugins` 到自己的账号，克隆后新增 remote `upstream` 指向主仓；
@@ -30,8 +32,7 @@
 
 ```bash
 cd toolchain
-pnpm install --frozen-lockfile
-pnpm run initialize          # 构建 ctool-config / ctool-adapter 等 workspace 包
+pnpm install --frozen-lockfile   # 安装构建依赖（含公共仓 CtoolX-SDK 的 tag 依赖）
 cd ..
 ```
 

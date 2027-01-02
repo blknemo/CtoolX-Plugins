@@ -13,29 +13,8 @@
  *   - 所有能力最终经 window.$ctool 的 postMessage 桥交给宿主扩展执行，插件自身无扩展权限。
  */
 import compatStorage from "./compat-storage";
-
-interface PluginBridge {
-    copy?: (text: string) => Promise<any> | any;
-    paste?: () => Promise<string>;
-    notify?: (message: string, type?: string) => Promise<any> | any;
-    openUrl?: (url: string) => Promise<any> | any;
-    storage?: {
-        get: (key: string) => Promise<any>;
-        getAll: () => Promise<Record<string, any>>;
-        set: (key: string, value: any) => Promise<any>;
-        remove: (key: string) => Promise<any>;
-    };
-    getTheme?: () => Promise<string> | string;
-    getLocale?: () => Promise<string> | string;
-    proxyFetch?: (request: {
-        url: string;
-        method?: string;
-        headers?: Record<string, string>;
-        body?: string;
-    }) => Promise<{ ok: boolean; status: number; statusText: string; headers: Record<string, string>; body: string }>;
-}
-
-const bridge = (): PluginBridge => (window as any).$ctool || {};
+// 宿主桥的类型与访问器统一来自契约包，原先手写的 PluginBridge 局部接口（全是 any）已删除
+import {getPluginClient} from "@ctoolx/plugin-api/client";
 
 const runtime = {
     name: "ctool-plugin",
@@ -43,7 +22,7 @@ const runtime = {
     // 原版 @/helper/proxy 会调用 platform.runtime.webSecurity()，缺此字段会抛 TypeError。
     webSecurity: () => false,
     storage: () => compatStorage,
-    openUrl: (url: string) => bridge().openUrl?.(url),
+    openUrl: (url: string) => getPluginClient()?.openUrl?.(url),
     getLocale: () => navigator.language,
     // 原版组件里 platform.runtime.call('toggleDevTools') 等调用在插件沙箱里无对应能力，安全忽略
     call: (_method: string, ..._args: any[]) => undefined,

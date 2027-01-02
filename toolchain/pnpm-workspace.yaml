@@ -1,6 +1,3 @@
-packages:
-    - 'packages/**'
-
 catalog:
     '@types/lodash': ^4.17.7
     '@types/node': ^22.0.0

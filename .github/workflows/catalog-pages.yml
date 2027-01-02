@@ -8,11 +8,10 @@
 # Pages 站点，因此该一次性操作无法在 CI 内完成。
 #
 # 关键设计（2027-01-02 起自包含，不再依赖内核仓）：
-# 1. 插件工具链（builder + sdk + 构建依赖 workspace）位于本仓 toolchain/ 目录，
-#    与内核仓完全解耦——内核仓转公有/私有均不影响本工作流；
-# 2. 单次 checkout 即可构建；toolchain/ 复用与内核仓一致的 workspace 结构与
-#    pnpm-lock.yaml，--frozen-lockfile 保证依赖版本与内核构建时逐位一致，
-#    产物（插件 HTML + SHA-256）可复现；
+# 1. 插件工具链（builder + sdk）位于本仓 toolchain/ 目录，公共依赖（@ctoolx/plugin-api、
+#    @ctoolx/ui）来自公共仓 CtoolX-SDK 的 GitHub tag 依赖，与内核仓完全解耦；
+# 2. 单次 checkout 即可构建；toolchain/pnpm-lock.yaml 锁定到 SDK tag，
+#    --frozen-lockfile 保证依赖版本与本地构建逐位一致，产物（插件 HTML + SHA-256）可复现；
 # 3. 只构建 git 变更的插件 ID，再用 --merge-catalog 合并进现有 catalog.json，
 #    配合 --prune 清理源码已删除的旧条目；这样维护者 PR 不会重写其他人的产物；
 # 4. 上传 Pages 的目录就是 catalog/ 本身，因此 catalog.json 位于站点根路径。
@@ -93,13 +92,11 @@ jobs:
 
       - name: Install toolchain dependencies
         working-directory: toolchain
-        run: pnpm install --frozen-lockfile
-
-      - name: Build toolchain workspace packages
-        working-directory: toolchain
-        # 插件源码通过 workspace 包（ctool-config / ctool-adapter-*）引用工具链，
-        # 这些包的入口指向 dist/，必须先构建出来，否则插件 Vite 构建全部失败
-        run: pnpm run initialize
+        # pnpm 会把 github: 依赖归一化成 git+ssh://git@github.com/...，CI 无部署密钥；
+        # 公共 SDK 仓走 HTTPS 匿名拉取即可，无需在本仓配置任何 SSH key。
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          pnpm install --frozen-lockfile
 
       - name: Build changed plugins and merge catalog
         working-directory: toolchain
